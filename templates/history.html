@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Header Section -->
+<div class="glass rounded-2xl p-6 mb-6 border border-white/20 dark:border-gray-700/50">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <h2 class="text-3xl font-bold bg-gradient-to-r from-blue-500 to-purple-600 bg-clip-text text-transparent mb-2">
+                <i class="fas fa-history mr-3"></i>Typing History
+            </h2>
+            <p class="text-gray-600 dark:text-gray-400">Track your progress and analyze your typing patterns over time</p>
+        </div>
+        <div class="flex gap-3">
+            <a href="/export" class="px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 transition-all duration-300 transform hover:scale-105 flex items-center">
+                <i class="fas fa-download mr-2"></i>Export CSV
+            </a>
+            <a href="/" class="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 flex items-center">
+                <i class="fas fa-plus mr-2"></i>New Session
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if sessions %}
+<!-- Statistics Overview -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="glass rounded-xl p-4 border border-white/20 dark:border-gray-700/50">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-600 dark:text-gray-400">Total Sessions</p>
+                <p class="text-2xl font-bold text-blue-500">{{ sessions|length }}</p>
+            </div>
+            <i class="fas fa-keyboard text-blue-500 text-xl"></i>
+        </div>
+    </div>
+    
+    <div class="glass rounded-xl p-4 border border-white/20 dark:border-gray-700/50">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-600 dark:text-gray-400">Avg Speed</p>
+                <p class="text-2xl font-bold text-green-500">{{ "%.1f"|format(sessions|map(attribute=3)|sum / sessions|length) }} WPM</p>
+            </div>
+            <i class="fas fa-tachometer-alt text-green-500 text-xl"></i>
+        </div>
+    </div>
+    
+    <div class="glass rounded-xl p-4 border border-white/20 dark:border-gray-700/50">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-600 dark:text-gray-400">Best Speed</p>
+                <p class="text-2xl font-bold text-purple-500">{{ sessions|map(attribute=3)|max }} WPM</p>
+            </div>
+            <i class="fas fa-trophy text-purple-500 text-xl"></i>
+        </div>
+    </div>
+    
+    <div class="glass rounded-xl p-4 border border-white/20 dark:border-gray-700/50">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-600 dark:text-gray-400">Most Common</p>
+                <p class="text-lg font-bold text-orange-500">Balanced</p>
+            </div>
+            <i class="fas fa-brain text-orange-500 text-xl"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Sessions Table -->
+<div class="glass rounded-2xl border border-white/20 dark:border-gray-700/50 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="min-w-full">
+            <thead class="bg-gradient-to-r from-blue-500/10 to-purple-600/10 backdrop-blur-sm">
+                <tr>
+                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <i class="fas fa-calendar mr-2"></i>Date & Time
+                    </th>
+                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <i class="fas fa-tachometer-alt mr-2"></i>Speed
+                    </th>
+                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <i class="fas fa-pause mr-2"></i>Pauses
+                    </th>
+                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <i class="fas fa-backspace mr-2"></i>Errors
+                    </th>
+                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <i class="fas fa-brain mr-2"></i>Mood
+                    </th>
+                    <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        <i class="fas fa-file-text mr-2"></i>Preview
+                    </th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-white/10 dark:divide-gray-700/50">
+                {% for session in sessions %}
+                <tr class="hover:bg-white/5 dark:hover:bg-gray-800/50 transition-colors duration-200">
+                    <td class="px-6 py-4">
+                        <div class="text-sm font-medium text-gray-900 dark:text-gray-100">
+                            {{ session[1][:10] }}
+                        </div>
+                        <div class="text-xs text-gray-500 dark:text-gray-400">
+                            {{ session[1][11:16] }}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center">
+                            <div class="text-lg font-bold text-blue-600 dark:text-blue-400">
+                                {{ "%.1f"|format(session[3]) }}
+                            </div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400 ml-1">WPM</div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300">
+                            {{ session[4] }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300">
+                            {{ session[6] }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium
+                            {% if session[8] == 'Confident & Focused' %}bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300
+                            {% elif session[8] == 'Stressed' %}bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300
+                            {% elif session[8] == 'Distracted' %}bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300
+                            {% elif session[8] == 'Hesitant' %}bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300
+                            {% else %}bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300{% endif %}">
+                            {% if session[8] == 'Confident & Focused' %}<i class="fas fa-star mr-1"></i>
+                            {% elif session[8] == 'Stressed' %}<i class="fas fa-exclamation-triangle mr-1"></i>
+                            {% elif session[8] == 'Distracted' %}<i class="fas fa-eye-slash mr-1"></i>
+                            {% elif session[8] == 'Hesitant' %}<i class="fas fa-question mr-1"></i>
+                            {% else %}<i class="fas fa-balance-scale mr-1"></i>{% endif %}
+                            {{ session[8] }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="max-w-xs">
+                            <div class="text-sm text-gray-900 dark:text-gray-100 truncate font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+                                {{ session[2][:40] }}{% if session[2]|length > 40 %}...{% endif %}
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% else %}
+<!-- Empty State -->
+<div class="glass rounded-2xl p-12 border border-white/20 dark:border-gray-700/50 text-center">
+    <div class="max-w-md mx-auto">
+        <i class="fas fa-keyboard text-6xl text-gray-400 dark:text-gray-600 mb-6"></i>
+        <h3 class="text-2xl font-bold text-gray-700 dark:text-gray-300 mb-4">No Sessions Yet</h3>
+        <p class="text-gray-600 dark:text-gray-400 mb-8">Start your first typing session to see your progress and analytics here.</p>
+        <a href="/" class="inline-flex items-center px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 font-semibold">
+            <i class="fas fa-play mr-2"></i>Start First Session
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
