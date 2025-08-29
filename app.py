@@ -28,60 +28,94 @@ def init_db():
 
 # Heuristic analysis function
 def analyze_typing_pattern(data):
-    keystrokes = data.get('keystrokes', [])
-    text = data.get('text', '')
-    
-    if not keystrokes:
-        return {'mood': 'No data', 'confidence': 0, 'focus': 0, 'stress': 0}
-    
-    # Calculate metrics
-    total_time = keystrokes[-1]['timestamp'] - keystrokes[0]['timestamp']
-    avg_speed = len([k for k in keystrokes if k['type'] == 'keydown']) / (total_time / 1000) * 60 if total_time > 0 else 0
-    
-    pauses = [keystrokes[i]['timestamp'] - keystrokes[i-1]['timestamp'] 
-              for i in range(1, len(keystrokes)) if keystrokes[i]['timestamp'] - keystrokes[i-1]['timestamp'] > 500]
-    
-    backspaces = len([k for k in keystrokes if k['key'] == 'Backspace'])
-    
-    # Burst detection (typing speed > 150 WPM for 3+ consecutive keys)
-    bursts = 0
-    consecutive_fast = 0
-    for i in range(1, len(keystrokes)):
-        if keystrokes[i]['timestamp'] - keystrokes[i-1]['timestamp'] < 200:
-            consecutive_fast += 1
+    try:
+        keystrokes = data.get('keystrokes', [])
+        text = data.get('text', '')
+        
+        if not keystrokes or len(keystrokes) < 2:
+            return {
+                'mood': 'Insufficient Data',
+                'confidence': 50,
+                'focus': 50,
+                'stress': 0,
+                'avg_speed': 0,
+                'pauses': 0,
+                'avg_pause': 0,
+                'backspaces': 0,
+                'bursts': 0
+            }
+        
+        # Calculate metrics
+        total_time = keystrokes[-1]['timestamp'] - keystrokes[0]['timestamp']
+        
+        # Count actual keydown events for characters
+        char_keydowns = [k for k in keystrokes if k['type'] == 'keydown' and len(k.get('key', '')) == 1]
+        words = len(text.split()) if text else len(char_keydowns) / 5  # Estimate words
+        
+        avg_speed = (words / (total_time / 1000 / 60)) if total_time > 0 else 0
+        
+        # Find pauses (gaps > 500ms between keystrokes)
+        pauses = []
+        for i in range(1, len(keystrokes)):
+            time_diff = keystrokes[i]['timestamp'] - keystrokes[i-1]['timestamp']
+            if time_diff > 500:
+                pauses.append(time_diff)
+        
+        backspaces = len([k for k in keystrokes if k.get('key') == 'Backspace'])
+        
+        # Burst detection (fast consecutive typing)
+        bursts = 0
+        consecutive_fast = 0
+        for i in range(1, len(keystrokes)):
+            time_diff = keystrokes[i]['timestamp'] - keystrokes[i-1]['timestamp']
+            if time_diff < 200 and keystrokes[i]['type'] == 'keydown':
+                consecutive_fast += 1
+            else:
+                if consecutive_fast >= 3:
+                    bursts += 1
+                consecutive_fast = 0
+        
+        # Heuristic rules
+        confidence = max(0, min(100, 50 + (avg_speed - 40) * 2 - backspaces * 5 + bursts * 10))
+        focus = max(0, min(100, 70 - len(pauses) * 2 - backspaces * 3))
+        stress = max(0, min(100, backspaces * 8 + len(pauses) * 3 - bursts * 5))
+        
+        # Determine mood
+        if confidence > 70 and focus > 60:
+            mood = "Confident & Focused"
+        elif stress > 60:
+            mood = "Stressed"
+        elif focus < 40:
+            mood = "Distracted"
+        elif confidence < 30:
+            mood = "Hesitant"
         else:
-            if consecutive_fast >= 3:
-                bursts += 1
-            consecutive_fast = 0
-    
-    # Heuristic rules
-    confidence = max(0, min(100, 50 + (avg_speed - 40) * 2 - backspaces * 5 + bursts * 10))
-    focus = max(0, min(100, 70 - len(pauses) * 2 - backspaces * 3))
-    stress = max(0, min(100, backspaces * 8 + len(pauses) * 3 - bursts * 5))
-    
-    # Determine mood
-    if confidence > 70 and focus > 60:
-        mood = "Confident & Focused"
-    elif stress > 60:
-        mood = "Stressed"
-    elif focus < 40:
-        mood = "Distracted"
-    elif confidence < 30:
-        mood = "Hesitant"
-    else:
-        mood = "Balanced"
-    
-    return {
-        'mood': mood,
-        'confidence': round(confidence),
-        'focus': round(focus),
-        'stress': round(stress),
-        'avg_speed': round(avg_speed, 1),
-        'pauses': len(pauses),
-        'avg_pause': round(sum(pauses) / len(pauses) if pauses else 0, 1),
-        'backspaces': backspaces,
-        'bursts': bursts
-    }
+            mood = "Balanced"
+        
+        return {
+            'mood': mood,
+            'confidence': round(confidence),
+            'focus': round(focus),
+            'stress': round(stress),
+            'avg_speed': round(avg_speed, 1),
+            'pauses': len(pauses),
+            'avg_pause': round(sum(pauses) / len(pauses) if pauses else 0, 1),
+            'backspaces': backspaces,
+            'bursts': bursts
+        }
+    except Exception as e:
+        print(f"Error in analyze_typing_pattern: {str(e)}")
+        return {
+            'mood': 'Error',
+            'confidence': 0,
+            'focus': 0,
+            'stress': 0,
+            'avg_speed': 0,
+            'pauses': 0,
+            'avg_pause': 0,
+            'backspaces': 0,
+            'bursts': 0
+        }
 
 @app.route('/')
 def index():
@@ -89,23 +123,33 @@ def index():
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
-    data = request.json
-    analysis = analyze_typing_pattern(data)
-    
-    # Save to database
-    conn = sqlite3.connect('typing_data.db')
-    c = conn.cursor()
-    c.execute('''INSERT INTO sessions 
-                 (timestamp, text_typed, avg_speed, total_pauses, avg_pause_duration, 
-                  backspaces, burst_count, mood_score, raw_data)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-              (datetime.now().isoformat(), data.get('text', ''), analysis['avg_speed'],
-               analysis['pauses'], analysis['avg_pause'], analysis['backspaces'],
-               analysis['bursts'], analysis['mood'], json.dumps(data)))
-    conn.commit()
-    conn.close()
-    
-    return jsonify(analysis)
+    try:
+        data = request.json
+        if not data:
+            return jsonify({'error': 'No data received'}), 400
+        
+        print(f"Received data: {data}")  # Debug log
+        
+        analysis = analyze_typing_pattern(data)
+        print(f"Analysis result: {analysis}")  # Debug log
+        
+        # Save to database
+        conn = sqlite3.connect('typing_data.db')
+        c = conn.cursor()
+        c.execute('''INSERT INTO sessions 
+                     (timestamp, text_typed, avg_speed, total_pauses, avg_pause_duration, 
+                      backspaces, burst_count, mood_score, raw_data)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                  (datetime.now().isoformat(), data.get('text', ''), analysis['avg_speed'],
+                   analysis['pauses'], analysis['avg_pause'], analysis['backspaces'],
+                   analysis['bursts'], analysis['mood'], json.dumps(data)))
+        conn.commit()
+        conn.close()
+        
+        return jsonify(analysis)
+    except Exception as e:
+        print(f"Error in analyze: {str(e)}")  # Debug log
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/history')
 def history():

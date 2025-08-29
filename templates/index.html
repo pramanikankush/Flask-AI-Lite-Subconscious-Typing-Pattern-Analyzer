@@ -301,7 +301,7 @@ challengeBtn.addEventListener('click', async () => {
 });
 
 analyzeBtn.addEventListener('click', async () => {
-    if (keystrokes.length === 0) {
+    if (keystrokes.length === 0 || !typingArea.value.trim()) {
         alert('Please type something first!');
         return;
     }
@@ -321,6 +321,8 @@ analyzeBtn.addEventListener('click', async () => {
             text: typingArea.value,
             keystrokes: keystrokes
         };
+        
+        console.log('Sending data:', data); // Debug log
 
         const response = await fetch('/analyze', {
             method: 'POST',
@@ -331,14 +333,21 @@ analyzeBtn.addEventListener('click', async () => {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            const errorText = await response.text();
+            throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
         }
 
         const analysis = await response.json();
+        console.log('Received analysis:', analysis); // Debug log
+        
+        if (analysis.error) {
+            throw new Error(analysis.error);
+        }
+        
         displayResults(analysis);
     } catch (error) {
         console.error('Analysis failed:', error);
-        alert('Analysis failed. Please try again.');
+        alert(`Analysis failed: ${error.message}`);
     } finally {
         analyzeBtn.disabled = false;
         analyzeBtn.innerHTML = '<i class="fas fa-chart-line mr-2"></i>Analyze Session';
